@@ -8,7 +8,7 @@ resource "google_artifact_registry_repository" "app_repo" {
   provider      = google
   project       = var.project_id
   location      = "europe-west1"
-  repository_id = "10geekyblinders-repo"
+  repository_id = "geekyblinders-repo"
   description   = "Docker container repository for AI Operating Model Analysis Platform"
   format        = "DOCKER"
 }

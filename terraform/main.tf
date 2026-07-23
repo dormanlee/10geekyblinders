@@ -1,5 +1,6 @@
 resource "google_storage_bucket" "analysis_bucket" {
   name                        = "hack-team-10geekyblinders_artifacts"
+  project                     = var.project_id
   location                    = "europe-west1"
   force_destroy               = false
   public_access_prevention    = "enforced"
@@ -18,6 +19,7 @@ resource "google_storage_bucket" "analysis_bucket" {
 
 resource "google_storage_bucket" "analysis_docs_bucket" {
   name                        = "analysis_docs"
+  project                     = var.project_id
   location                    = "us-central1"
   force_destroy               = false
   public_access_prevention    = "enforced"
