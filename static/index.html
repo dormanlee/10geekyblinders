@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-font-size="medium">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,14 +14,22 @@
 </head>
 <body>
     <div class="app-container">
+        <!-- Sidebar Backdrop for mobile drawer -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
         <!-- Sidebar Navigation -->
-        <aside class="sidebar">
-            <div class="brand">
-                <i class="fa-solid fa-microchip brand-icon"></i>
-                <div class="brand-info">
-                    <h2>Antigravity</h2>
-                    <span>Enterprise Analyst</span>
+        <aside id="app-sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">
+                    <i class="fa-solid fa-microchip brand-icon"></i>
+                    <div class="brand-info">
+                        <h2>Antigravity</h2>
+                        <span>Enterprise Analyst</span>
+                    </div>
                 </div>
+                <button id="sidebar-close-btn" class="sidebar-close-btn" aria-label="Close navigation">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
             
             <nav class="nav-menu">
@@ -57,6 +65,32 @@
 
         <!-- Main Content Area -->
         <main class="main-content">
+            <!-- Top Navigation Bar for Header Controls & Mobile Toggle -->
+            <header class="top-nav-bar">
+                <div class="top-bar-left">
+                    <button id="mobile-menu-toggle" class="mobile-menu-btn" aria-label="Open Navigation Menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="mobile-brand">
+                        <i class="fa-solid fa-microchip brand-icon"></i>
+                        <span>Antigravity</span>
+                    </div>
+                </div>
+                <div class="top-controls">
+                    <button id="theme-toggle-header" class="control-btn theme-btn-top" title="Toggle Light / Dark Theme">
+                        <i class="fa-solid fa-sun"></i>
+                        <span class="btn-label">Light Mode</span>
+                    </button>
+                    <div class="font-size-control">
+                        <span class="control-label"><i class="fa-solid fa-font"></i> Text Size:</span>
+                        <div class="size-btn-group">
+                            <button class="size-btn" data-size="small" title="Small text size">Small</button>
+                            <button class="size-btn active" data-size="medium" title="Medium text size (Default)">Medium</button>
+                            <button class="size-btn" data-size="large" title="Large text size">Large</button>
+                        </div>
+                    </div>
+                </div>
+            </header>
             
             <!-- Dashboard Panel -->
             <section id="panel-dashboard" class="content-panel active">
@@ -139,8 +173,18 @@
             <!-- Corpus Explorer Panel -->
             <section id="panel-corpus" class="content-panel">
                 <header class="panel-header">
-                    <h1>Document Corpus</h1>
-                    <p>Review the policy framework and regulatory documents loaded into the context cache.</p>
+                    <div class="panel-header-content">
+                        <div>
+                            <h1>Document Corpus</h1>
+                            <p>Review the policy framework and regulatory documents loaded into the context cache.</p>
+                        </div>
+                        <div class="header-actions">
+                            <button id="btn-upload-policy" class="btn btn-primary">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Upload Policy File
+                            </button>
+                            <input type="file" id="policy-file-input" accept=".docx,.txt,.pdf,.md" style="display:none;">
+                        </div>
+                    </div>
                 </header>
                 
                 <div class="corpus-layout">
@@ -259,7 +303,10 @@
                         <div class="card report-card">
                             <div class="report-header">
                                 <h3>Transformation Report</h3>
-                                <button id="btn-copy-report" class="btn btn-muted hidden"><i class="fa-solid fa-copy"></i> Copy Markdown</button>
+                                <div class="report-actions">
+                                    <button id="btn-export-report" class="btn btn-accent hidden"><i class="fa-solid fa-cloud-arrow-up"></i> Export to Bucket</button>
+                                    <button id="btn-copy-report" class="btn btn-muted hidden"><i class="fa-solid fa-copy"></i> Copy Markdown</button>
+                                </div>
                             </div>
                             <div id="report-output" class="report-output empty">
                                 <div class="empty-state">
@@ -291,9 +338,21 @@
                                     <option value="reasoning">Reasoning (Thinking)</option>
                                 </select>
                             </div>
+                            <button id="btn-attach-report" class="btn btn-muted" title="Attach Uploaded Report from Bucket">
+                                <i class="fa-solid fa-paperclip"></i> Attach Report
+                            </button>
                             <button id="btn-clear-chat" class="btn btn-muted" title="Clear Chat history"><i class="fa-solid fa-trash"></i></button>
                         </div>
                     </header>
+
+                    <!-- Attached Report Banner -->
+                    <div id="attached-report-banner" class="attached-report-banner hidden">
+                        <div class="banner-info">
+                            <i class="fa-solid fa-file-contract"></i>
+                            <span>Attached Context Report: <strong id="attached-report-name">None</strong></span>
+                        </div>
+                        <button id="btn-remove-attachment" class="btn-remove-attachment" title="Remove attachment">&times;</button>
+                    </div>
                     
                     <!-- Chat Messages list -->
                     <div id="chat-messages" class="chat-messages">
@@ -333,6 +392,22 @@
         </main>
     </div>
     
+    <!-- Attach Report Modal -->
+    <div id="attach-report-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-cloud-arrow-up"></i> Select Report from Storage Bucket</h3>
+                <button id="btn-close-report-modal" class="modal-close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Choose an exported report from GCP Storage Bucket to attach as reference context for your chat analysis:</p>
+                <div id="report-list-container" class="report-list-container">
+                    <div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i> Loading reports...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="/static/index.js"></script>
 </body>
 </html>
