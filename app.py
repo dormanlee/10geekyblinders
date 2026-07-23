@@ -13,7 +13,7 @@ from corpus_loader import get_complete_corpus
 app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
 
 # Get project details from environment or default
-PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT") or "gen-lang-client-0308917220"
+PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT") or "hack-team-10geekyblinders"
 LOCATION = "us-central1"
 
 # Initialize GenAI Client using Vertex AI (authenticated via local ADC credentials)
