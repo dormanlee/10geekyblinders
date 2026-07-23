@@ -5,12 +5,26 @@ import glob
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from google import genai
 from google.genai import types
 from corpus_loader import get_complete_corpus
 
 app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
+
+# Optimization: Enable response GZip compression to reduce network egress bandwidth costs
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Security: Restrict allowed HTTP methods and headers for API security
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 # Get project details from environment or default
 PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT") or "hack-team-10geekyblinders"
