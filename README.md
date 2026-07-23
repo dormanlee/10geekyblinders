@@ -4,6 +4,52 @@
 > This README may be **changed or overwritten** by the hackathon organisers during the event.
 > If you intend to create documentation, please house it in a _separate file_.
 
+---
+
+## 🧠 Team 10geekyblinders: AI-Agent-First Operating Model Analysis Platform
+
+This repository houses the **AI-Agent-First Operating Model Analysis Platform** and **ADK 2.0 Workflow Agent** for **Team 10geekyblinders**.
+
+### 🌟 Platform & Agent Architecture
+- **ADK 2.0 Graph Workflow API**: Implemented in [`hack-team-10geekyblinders/agent.py`](./hack-team-10geekyblinders/agent.py) using `Workflow`, `FunctionNode`s, and `RequestInput` for human-in-the-loop (HITL) review.
+- **FastAPI Web & Analysis Engine**: Located in [`dbHackathon/app.py`](./dbHackathon/app.py) and integrated with **Google Vertex AI** (`gemini-2.5-flash` in `us-central1`).
+- **GCP Policy Document Corpus**: Stores 12 active banking policy & procedure documents in Google Cloud Storage buckets:
+  - Primary Bucket: [`gs://analysis_docs/policyDocs/`](https://console.cloud.google.com/storage/browser/analysis_docs/policyDocs)
+  - Dedicated Bucket: [`gs://hack-team-10geekyblinders-policy-docs/policyDocs/`](https://console.cloud.google.com/storage/browser/hack-team-10geekyblinders-policy-docs/policyDocs)
+
+### 🛡️ Security & Cost Optimization Safeguards
+1. **GCP Storage Security**:
+   - **Uniform Bucket-Level Access**: Enabled across all GCS buckets for 100% IAM-based access control.
+   - **Public Access Prevention**: Set to `ENFORCED` to prevent accidental public document exposure.
+2. **Cost Consumption Controls**:
+   - **Bandwidth Optimization**: GZip compression enabled in FastAPI (`GZipMiddleware`) to minimize egress costs.
+   - **GCS Storage Lifecycle Rules**: Automatically transitions objects to `NEARLINE` storage class after 14 days and purges stale objects after 30 days.
+   - **Cloud Run Autoscaling Limits**: Configured with `--max-instances=2 --min-instances=0 --cpu-throttling` to scale down to zero when idle.
+
+### 💻 How to Run Locally
+
+#### 1. Launch the FastAPI Analysis Platform
+```powershell
+cd dbHackathon
+pip install -r requirements.txt
+$env:GOOGLE_GENAI_USE_ENTERPRISE="1"
+$env:GOOGLE_CLOUD_PROJECT="hack-team-10geekyblinders"
+uvicorn app:app --reload --port 8000
+```
+*Access Web Dashboard at [http://localhost:8000](http://localhost:8000)*
+
+#### 2. Launch the ADK 2.0 Workflow Web UI
+```powershell
+adk web .
+```
+
+#### 3. Run OpenShift Storage API Demo
+```powershell
+python openshift-api/app.py
+```
+
+---
+
 ## 🚀 Quick Start
 
 Welcome to the hackathon! Follow these steps to get set up:
