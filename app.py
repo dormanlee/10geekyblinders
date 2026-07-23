@@ -18,7 +18,7 @@ app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
 # Get project details from environment or default
 PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT") or "hack-team-10geekyblinders"
 LOCATION = "us-central1"
-BUCKET_NAME = os.environ.get("GCP_BUCKET_NAME") or f"{PROJECT_ID}-storage"
+BUCKET_NAME = os.environ.get("GCP_BUCKET_NAME") or "analysis_docs"
 
 def reload_corpus_data():
     """Reloads corpus text and metadata, clearing active caches."""
