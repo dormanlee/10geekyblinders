@@ -644,10 +644,16 @@ async def run_analysis(request: Request):
 
     return StreamingResponse(report_generator(), media_type="text/event-stream")
 
+@app.get("/health")
+def health_check():
+    return {"status": "healthy", "service": "operating-model-analysis-api"}
+
 # Route for frontend static file hosting
 @app.get("/")
 def read_index():
-    return FileResponse("static/index.html")
+    if os.path.exists("static/index.html"):
+        return FileResponse("static/index.html")
+    return {"status": "online", "message": "AI Operating Model Analysis API"}
 
 # Create static folder and files
 os.makedirs("static", exist_ok=True)
