@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Agent-First Operating Model Analysis Platform</title>
+    <!-- DM Sans for main body and headings, JetBrains Mono for data/citations -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for beautiful modern icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/index.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-microchip brand-icon"></i>
+                <div class="brand-info">
+                    <h2>Antigravity</h2>
+                    <span>Enterprise Analyst</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-target="dashboard">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="nav-item" data-target="corpus">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>Corpus Explorer</span>
+                </a>
+                <a href="#" class="nav-item" data-target="analysis">
+                    <i class="fa-solid fa-gears"></i>
+                    <span>Operating Model Analysis</span>
+                </a>
+                <a href="#" class="nav-item" data-target="chat">
+                    <i class="fa-solid fa-comments"></i>
+                    <span>Interactive Chat</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="cache-indicator">
+                    <div class="indicator-dot active"></div>
+                    <span id="sidebar-cache-status">Cache: Active</span>
+                </div>
+                <button id="theme-toggle" class="theme-btn">
+                    <i class="fa-solid fa-sun"></i>
+                    <span>Light Mode</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- Dashboard Panel -->
+            <section id="panel-dashboard" class="content-panel active">
+                <header class="panel-header">
+                    <h1>Enterprise Dashboard</h1>
+                    <p>Overview of document corpus, caching status, and analysis parameters.</p>
+                </header>
+                
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon"><i class="fa-solid fa-file-word"></i></div>
+                        <div class="kpi-info">
+                            <h3 id="stat-files">12</h3>
+                            <span>Policy Documents</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon"><i class="fa-solid fa-database"></i></div>
+                        <div class="kpi-info">
+                            <h3 id="stat-chars">170,269</h3>
+                            <span>Corpus Size (Chars)</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon"><i class="fa-solid fa-gauge-high"></i></div>
+                        <div class="kpi-info">
+                            <h3 id="stat-tokens">~42,567</h3>
+                            <span>Estimated Tokens</span>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon"><i class="fa-solid fa-bolt"></i></div>
+                        <div class="kpi-info">
+                            <h3 id="stat-cache">Ready</h3>
+                            <span>Context Caching</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="dashboard-details">
+                    <div class="card detail-card main-welcome">
+                        <h2>AI-Agent-First Operating Model Analysis</h2>
+                        <p>This platform assesses the transformation potential of a regulated financial services organization into an <strong>agent-first enterprise</strong>, where AI agents serve as first-class operators alongside humans.</p>
+                        <p>The assessment is powered by <strong>Gemini 2.5</strong> utilizing <strong>GCP Context Caching</strong> to store the entire 12-document policy framework in memory. This eliminates document retrieval latency, ensures 100% data recall, and enables extremely fast and cost-effective multi-turn chat analysis.</p>
+                        <div class="tech-badges">
+                            <span class="badge"><i class="fa-brands fa-google"></i> Google Cloud</span>
+                            <span class="badge"><i class="fa-solid fa-cube"></i> Vertex AI</span>
+                            <span class="badge"><i class="fa-solid fa-memory"></i> Context Cache</span>
+                            <span class="badge"><i class="fa-solid fa-brain"></i> Gemini 2.5 Pro</span>
+                        </div>
+                    </div>
+                    
+                    <div class="card detail-card active-models">
+                        <h3>Model Selection Matrix</h3>
+                        <div class="model-row">
+                            <div class="model-badge fast">FAST</div>
+                            <div class="model-desc">
+                                <strong>Gemini 2.5 Flash / Lite</strong>
+                                <p>Used for low-latency queries, summaries, and single-policy checks.</p>
+                            </div>
+                        </div>
+                        <div class="model-row">
+                            <div class="model-badge medium">MEDIUM</div>
+                            <div class="model-desc">
+                                <strong>Gemini 2.5 Pro</strong>
+                                <p>Used for complex cross-policy queries, drafting templates, and structural audits.</p>
+                            </div>
+                        </div>
+                        <div class="model-row">
+                            <div class="model-badge reasoning">REASONING</div>
+                            <div class="model-desc">
+                                <strong>Gemini 2.5 Pro (Thinking)</strong>
+                                <p>Applies sequential chain-of-thought planning to resolve policy conflicts and regulatory compliance gaps.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Corpus Explorer Panel -->
+            <section id="panel-corpus" class="content-panel">
+                <header class="panel-header">
+                    <h1>Document Corpus</h1>
+                    <p>Review the policy framework and regulatory documents loaded into the context cache.</p>
+                </header>
+                
+                <div class="corpus-layout">
+                    <div class="card list-card">
+                        <h3>Policy Documents</h3>
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>File Name</th>
+                                        <th>Size (Chars)</th>
+                                        <th>Tokens (Est)</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="document-table-body">
+                                    <!-- Dynamic rows will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="card viewer-card">
+                        <div class="viewer-header">
+                            <h3 id="viewer-title">Select a Document to View</h3>
+                            <button id="viewer-close" class="btn btn-muted hidden"><i class="fa-solid fa-times"></i></button>
+                        </div>
+                        <div id="viewer-content" class="viewer-content empty">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-file-import"></i>
+                                <p>Click the "View" button next to any document to inspect its text content and section layout.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Operating Model Analysis Panel -->
+            <section id="panel-analysis" class="content-panel">
+                <header class="panel-header">
+                    <h1>Operating Model Assessment</h1>
+                    <p>Execute the comprehensive 6-Phase Transformation Assessment using Gemini reasoning.</p>
+                </header>
+                
+                <div class="analysis-container">
+                    <div class="analysis-sidebar">
+                        <div class="card action-card">
+                            <h3>Run Transformation Assessment</h3>
+                            <p>Generate a detailed analysis report based on the prompt criteria, split across a revenue and efficiency lens.</p>
+                            <button id="btn-start-analysis" class="btn btn-primary btn-block">
+                                <i class="fa-solid fa-play"></i> Run Assessment
+                            </button>
+                            <div id="analysis-timer" class="analysis-timer hidden">
+                                <span>Elapsed Time: </span><strong id="timer-val">00:00</strong>
+                            </div>
+                        </div>
+                        
+                        <div class="card timeline-card">
+                            <h3>Assessment Timeline</h3>
+                            <ul class="stepper">
+                                <li id="step-0" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle-dot"></i></div>
+                                    <div class="step-content">
+                                        <strong>Executive Summary</strong>
+                                        <span>Current-state verdict & size of prize</span>
+                                    </div>
+                                </li>
+                                <li id="step-1" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle"></i></div>
+                                    <div class="step-content">
+                                        <strong>Phase 1: Corpus Map</strong>
+                                        <span>Inventory & contradiction audit</span>
+                                    </div>
+                                </li>
+                                <li id="step-2" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle"></i></div>
+                                    <div class="step-content">
+                                        <strong>Phase 2: Baseline Model</strong>
+                                        <span>Processes, systems, and controls</span>
+                                    </div>
+                                </li>
+                                <li id="step-3" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle"></i></div>
+                                    <div class="step-content">
+                                        <strong>Phase 3: Agent Readiness</strong>
+                                        <span>7-dimension readiness diagnostic</span>
+                                    </div>
+                                </li>
+                                <li id="step-4" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle"></i></div>
+                                    <div class="step-content">
+                                        <strong>Phase 4: Target State</strong>
+                                        <span>Taxonomy, operating contracts & governance</span>
+                                    </div>
+                                </li>
+                                <li id="step-5" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle"></i></div>
+                                    <div class="step-content">
+                                        <strong>Phase 5: Top 10 Use Cases</strong>
+                                        <span>Scoring table & 10 deep-dives</span>
+                                    </div>
+                                </li>
+                                <li id="step-6" class="step">
+                                    <div class="step-bullet"><i class="fa-solid fa-circle"></i></div>
+                                    <div class="step-content">
+                                        <strong>Phase 6: Roadmap & Gaps</strong>
+                                        <span>Milestones, policy changes & gaps</span>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="analysis-report-panel">
+                        <div class="card report-card">
+                            <div class="report-header">
+                                <h3>Transformation Report</h3>
+                                <button id="btn-copy-report" class="btn btn-muted hidden"><i class="fa-solid fa-copy"></i> Copy Markdown</button>
+                            </div>
+                            <div id="report-output" class="report-output empty">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-file-lines"></i>
+                                    <p>Start the assessment to generate the report in real-time. The report is streamed section-by-section and saved to <code>output/transformation_report.md</code>.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Interactive Chat Panel -->
+            <section id="panel-chat" class="content-panel">
+                <div class="chat-container">
+                    
+                    <!-- Chat Header -->
+                    <header class="chat-header">
+                        <div class="chat-title">
+                            <h2>Policy Advisor Chat</h2>
+                            <span>Ask questions about client onboarding, AML, credit risk, DORA, and AI governance.</span>
+                        </div>
+                        <div class="chat-controls">
+                            <div class="model-select-wrapper">
+                                <label for="chat-model-select">Model:</label>
+                                <select id="chat-model-select" class="select-control">
+                                    <option value="fast">Fast (Flash)</option>
+                                    <option value="medium" selected>Medium (Pro)</option>
+                                    <option value="reasoning">Reasoning (Thinking)</option>
+                                </select>
+                            </div>
+                            <button id="btn-clear-chat" class="btn btn-muted" title="Clear Chat history"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </header>
+                    
+                    <!-- Chat Messages list -->
+                    <div id="chat-messages" class="chat-messages">
+                        <div class="msg system">
+                            <div class="msg-bubble">
+                                <p>Welcome! I am your Senior Enterprise Transformation Analyst. I have indexed the entire policy framework of the organization, complete with standard regulatory reference systems (DORA, EU AI Act, GDPR Article 22, BCBS 239). Ask me any question, and I will cite specific document sections in my answers.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Streaming Thoughts Box (only shown for reasoning model during streaming) -->
+                    <div id="streaming-thought-container" class="thought-container hidden">
+                        <div class="thought-header">
+                            <i class="fa-solid fa-lightbulb"></i>
+                            <span>Analyst Thinking Process</span>
+                        </div>
+                        <div id="streaming-thought-text" class="thought-text">
+                            <!-- Streaming thoughts will appear here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Suggestions Panel -->
+                    <div id="chat-suggestions" class="chat-suggestions">
+                        <!-- Dynamic suggestions will be placed here -->
+                    </div>
+                    
+                    <!-- Chat Input Area -->
+                    <footer class="chat-footer">
+                        <div class="input-wrapper">
+                            <textarea id="chat-input" placeholder="Type a message or policy query... (Shift + Enter for new line)" rows="1"></textarea>
+                            <button id="btn-send-chat" class="send-btn" disabled><i class="fa-solid fa-paper-plane"></i></button>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+            
+        </main>
+    </div>
+    
+    <script src="/static/index.js"></script>
+</body>
+</html>

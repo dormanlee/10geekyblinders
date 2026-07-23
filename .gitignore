@@ -1,0 +1,31 @@
+# Python Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# GCP & Application Credentials / Keys
+*credentials*.json
+*key*.json
+*secret*
+.env
+.env.*
+.gcloud/
+adc.json
+
+# Local output reports and build files
+output/
+*.log
+dist/
+build/
+.uv/
+
+# IDE / System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
