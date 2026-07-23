@@ -23,7 +23,7 @@ This repository houses the **AI-Agent-First Operating Model Analysis Platform** 
    - **Public Access Prevention**: Set to `ENFORCED` to prevent accidental public document exposure.
 2. **Cost Consumption Controls**:
    - **Bandwidth Optimization**: GZip compression enabled in FastAPI (`GZipMiddleware`) to minimize egress costs.
-   - **GCS Storage Lifecycle Rules**: Automatically transitions objects to `NEARLINE` storage class after 14 days and purges stale objects after 30 days.
+   - **GCS Storage Lifecycle Rules**: Automatically transitions objects to `NEARLINE` storage class after 14 days to optimize long-term storage costs without auto-deleting documents.
    - **Cloud Run Autoscaling Limits**: Configured with `--max-instances=2 --min-instances=0 --cpu-throttling` to scale down to zero when idle.
 
 ### 💻 How to Run Locally
