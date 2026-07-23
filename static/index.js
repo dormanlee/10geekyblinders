@@ -20,6 +20,8 @@ const DOC_CONTENT_CACHE = {};
 document.addEventListener("DOMContentLoaded", () => {
     initNav();
     initTheme();
+    initFontSize();
+    initMobileNav();
     loadDocuments();
     initChat();
     initAnalysis();
@@ -28,27 +30,88 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Theme Management
 function initTheme() {
-    const toggleBtn = document.getElementById("theme-toggle");
+    const toggleBtnSidebar = document.getElementById("theme-toggle");
+    const toggleBtnHeader = document.getElementById("theme-toggle-header");
     const currentTheme = localStorage.getItem("theme") || "dark";
     
     document.documentElement.setAttribute("data-theme", currentTheme);
-    updateThemeButton(currentTheme);
+    updateThemeButtons(currentTheme);
     
-    toggleBtn.addEventListener("click", () => {
-        const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        document.documentElement.setAttribute("data-theme", theme);
-        localStorage.setItem("theme", theme);
-        updateThemeButton(theme);
+    const toggleTheme = () => {
+        const current = document.documentElement.getAttribute("data-theme");
+        const nextTheme = current === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", nextTheme);
+        localStorage.setItem("theme", nextTheme);
+        updateThemeButtons(nextTheme);
+    };
+
+    if (toggleBtnSidebar) toggleBtnSidebar.addEventListener("click", toggleTheme);
+    if (toggleBtnHeader) toggleBtnHeader.addEventListener("click", toggleTheme);
+}
+
+function updateThemeButtons(theme) {
+    const toggleBtnSidebar = document.getElementById("theme-toggle");
+    const toggleBtnHeader = document.getElementById("theme-toggle-header");
+
+    const contentDark = '<i class="fa-solid fa-sun"></i> <span>Light Mode</span>';
+    const contentLight = '<i class="fa-solid fa-moon"></i> <span>Dark Mode</span>';
+
+    if (toggleBtnSidebar) {
+        toggleBtnSidebar.innerHTML = theme === "dark" ? contentDark : contentLight;
+    }
+    if (toggleBtnHeader) {
+        toggleBtnHeader.innerHTML = theme === "dark" ? contentDark : contentLight;
+    }
+}
+
+// Text Size Control
+function initFontSize() {
+    const currentSize = localStorage.getItem("fontSize") || "medium";
+    setFontSize(currentSize);
+
+    const sizeBtns = document.querySelectorAll(".size-btn");
+    sizeBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+            const size = btn.getAttribute("data-size");
+            setFontSize(size);
+        });
     });
 }
 
-function updateThemeButton(theme) {
-    const toggleBtn = document.getElementById("theme-toggle");
-    if (theme === "dark") {
-        toggleBtn.innerHTML = '<i class="fa-solid fa-sun"></i> <span>Light Mode</span>';
-    } else {
-        toggleBtn.innerHTML = '<i class="fa-solid fa-moon"></i> <span>Dark Mode</span>';
-    }
+function setFontSize(size) {
+    document.documentElement.setAttribute("data-font-size", size);
+    localStorage.setItem("fontSize", size);
+
+    const sizeBtns = document.querySelectorAll(".size-btn");
+    sizeBtns.forEach(btn => {
+        if (btn.getAttribute("data-size") === size) {
+            btn.classList.add("active");
+        } else {
+            btn.classList.remove("active");
+        }
+    });
+}
+
+// Mobile Navigation & Drawer
+function initMobileNav() {
+    const mobileMenuToggle = document.getElementById("mobile-menu-toggle");
+    const sidebarCloseBtn = document.getElementById("sidebar-close-btn");
+    const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+    const sidebar = document.getElementById("app-sidebar");
+
+    const openSidebar = () => {
+        if (sidebar) sidebar.classList.add("active");
+        if (sidebarBackdrop) sidebarBackdrop.classList.add("active");
+    };
+
+    const closeSidebar = () => {
+        if (sidebar) sidebar.classList.remove("active");
+        if (sidebarBackdrop) sidebarBackdrop.classList.remove("active");
+    };
+
+    if (mobileMenuToggle) mobileMenuToggle.addEventListener("click", openSidebar);
+    if (sidebarCloseBtn) sidebarCloseBtn.addEventListener("click", closeSidebar);
+    if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", closeSidebar);
 }
 
 // Navigation Tab Management
@@ -81,6 +144,12 @@ function switchPanel(panelId) {
             panel.classList.remove("active");
         }
     });
+
+    // Close mobile drawer if open
+    const sidebar = document.getElementById("app-sidebar");
+    const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+    if (sidebar) sidebar.classList.remove("active");
+    if (sidebarBackdrop) sidebarBackdrop.classList.remove("active");
     
     currentPanel = panelId;
 }

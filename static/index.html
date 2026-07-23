@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-font-size="medium">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,14 +14,22 @@
 </head>
 <body>
     <div class="app-container">
+        <!-- Sidebar Backdrop for mobile drawer -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
         <!-- Sidebar Navigation -->
-        <aside class="sidebar">
-            <div class="brand">
-                <i class="fa-solid fa-microchip brand-icon"></i>
-                <div class="brand-info">
-                    <h2>Antigravity</h2>
-                    <span>Enterprise Analyst</span>
+        <aside id="app-sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">
+                    <i class="fa-solid fa-microchip brand-icon"></i>
+                    <div class="brand-info">
+                        <h2>Antigravity</h2>
+                        <span>Enterprise Analyst</span>
+                    </div>
                 </div>
+                <button id="sidebar-close-btn" class="sidebar-close-btn" aria-label="Close navigation">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
             
             <nav class="nav-menu">
@@ -57,6 +65,32 @@
 
         <!-- Main Content Area -->
         <main class="main-content">
+            <!-- Top Navigation Bar for Header Controls & Mobile Toggle -->
+            <header class="top-nav-bar">
+                <div class="top-bar-left">
+                    <button id="mobile-menu-toggle" class="mobile-menu-btn" aria-label="Open Navigation Menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="mobile-brand">
+                        <i class="fa-solid fa-microchip brand-icon"></i>
+                        <span>Antigravity</span>
+                    </div>
+                </div>
+                <div class="top-controls">
+                    <button id="theme-toggle-header" class="control-btn theme-btn-top" title="Toggle Light / Dark Theme">
+                        <i class="fa-solid fa-sun"></i>
+                        <span class="btn-label">Light Mode</span>
+                    </button>
+                    <div class="font-size-control">
+                        <span class="control-label"><i class="fa-solid fa-font"></i> Text Size:</span>
+                        <div class="size-btn-group">
+                            <button class="size-btn" data-size="small" title="Small text size">Small</button>
+                            <button class="size-btn active" data-size="medium" title="Medium text size (Default)">Medium</button>
+                            <button class="size-btn" data-size="large" title="Large text size">Large</button>
+                        </div>
+                    </div>
+                </div>
+            </header>
             
             <!-- Dashboard Panel -->
             <section id="panel-dashboard" class="content-panel active">
