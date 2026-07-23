@@ -12,7 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from google import genai
 from google.genai import types
-from google.cloud import storage
+try:
+    from google.cloud import storage
+except ImportError:
+    storage = None
 from corpus_loader import get_complete_corpus
 
 app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
@@ -107,16 +110,25 @@ def list_bucket_reports():
         
     return reports
 
-# Initialize GenAI Client using Vertex AI (authenticated via local ADC credentials)
-try:
-    client = genai.Client(vertexai=True, project=PROJECT_ID, location=LOCATION)
-    print(f"GenAI Client initialized with Vertex AI (project: {PROJECT_ID}, location: {LOCATION})")
-except Exception as e:
-    print(f"Failed to initialize Vertex AI client: {str(e)}. Attempting Developer API client...")
-    client = genai.Client()
+client = None
+def get_client():
+    global client
+    if client is None:
+        try:
+            client = genai.Client(vertexai=True, project=PROJECT_ID, location=LOCATION)
+            print(f"GenAI Client initialized with Vertex AI (project: {PROJECT_ID}, location: {LOCATION})")
+        except Exception as e:
+            print(f"Failed to initialize Vertex AI client: {str(e)}. Attempting Developer API client...")
+            client = genai.Client()
+    return client
 
-# Load corpus at startup
-CORPUS_TEXT, DOCUMENTS_METADATA = get_complete_corpus()
+# Load initial corpus cleanly
+try:
+    CORPUS_TEXT, DOCUMENTS_METADATA = get_complete_corpus()
+except Exception as e:
+    print(f"Initial corpus load notice: {e}")
+    CORPUS_TEXT = "Default Policy Corpus"
+    DOCUMENTS_METADATA = []
 
 SYSTEM_INSTRUCTION_FAST = (
     "You are a Senior Enterprise Transformation Analyst with combined expertise in operating-model design, "
@@ -153,19 +165,17 @@ SYSTEM_INSTRUCTION_REPORT = (
 # Track active caches: { (model_name, cache_type): cache_object_name }
 ACTIVE_CACHES = {}
 
-def get_or_create_cache(model_name: str, cache_type: str = "chat") -> str:
-    """Retrieves an existing active cache or creates a new one for the specified model and type."""
-    global ACTIVE_CACHES
-    cache_key = (model_name, cache_type)
-    
-    # Clean up name for display (must be lowercase alphanumeric or hyphens)
+def get_or_create_cache(model_name: str, cache_type: str = "chat"):
+    """Creates or retrieves a context cache for the document corpus."""
+    ai_client = get_client()
+    cache_key = f"{model_name}_{cache_type}"
     safe_name = f"policy-docs-{model_name.replace('.', '-').replace('_', '-')}-{cache_type}"
     
     # 1. Check local in-memory lookup
     if cache_key in ACTIVE_CACHES:
         try:
             # Verify cache is still valid
-            cache = client.caches.get(name=ACTIVE_CACHES[cache_key])
+            cache = ai_client.caches.get(name=ACTIVE_CACHES[cache_key])
             return cache.name
         except Exception:
             # Expired or deleted
@@ -173,7 +183,7 @@ def get_or_create_cache(model_name: str, cache_type: str = "chat") -> str:
             
     # 2. Check cloud list for existing cache
     try:
-        for c in client.caches.list():
+        for c in ai_client.caches.list():
             # In Vertex AI, name includes project/location path, display_name is custom
             if c.display_name == safe_name:
                 ACTIVE_CACHES[cache_key] = c.name
@@ -192,7 +202,7 @@ def get_or_create_cache(model_name: str, cache_type: str = "chat") -> str:
     # 4. Create a new context cache
     print(f"Creating new context cache for model {model_name} and type {cache_type} (Safe name: {safe_name})...")
     try:
-        cache = client.caches.create(
+        cache = ai_client.caches.create(
             model=model_name,
             config=types.CreateCachedContentConfig(
                 contents=[types.Content(role='user', parts=[types.Part.from_text(text=CORPUS_TEXT)])],
@@ -499,7 +509,7 @@ async def chat(request: ChatRequest):
     def sse_generator():
         parser = StreamParser()
         try:
-            response_stream = client.models.generate_content_stream(
+            response_stream = get_client().models.generate_content_stream(
                 model=model_name,
                 contents=contents,
                 config=types.GenerateContentConfig(**config_args)
@@ -585,7 +595,7 @@ async def run_analysis(request: Request):
                 config = types.GenerateContentConfig(system_instruction=system_instruction, temperature=0.3)
                 exec_prompt = f"CORPUS TEXT:\n{CORPUS_TEXT}\n\n{exec_prompt}"
                 
-            response = client.models.generate_content(model=model_name, contents=exec_prompt, config=config)
+            response = get_client().models.generate_content(model=model_name, contents=exec_prompt, config=config)
             full_report += response.text + "\n\n"
             yield f"data: {json.dumps({'type': 'CONTENT', 'content': response.text + '\n\n'})}\n\n"
         except Exception as e:
@@ -611,7 +621,7 @@ async def run_analysis(request: Request):
                     contents_input = f"CORPUS TEXT:\n{CORPUS_TEXT}\n\n{phase['prompt']}"
 
                 # Generate content
-                response = client.models.generate_content(
+                response = get_client().models.generate_content(
                     model=model_name,
                     contents=contents_input,
                     config=config

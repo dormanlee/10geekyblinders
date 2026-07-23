@@ -12,7 +12,7 @@ def sync_from_gcp_bucket(doc_dir):
         from google.cloud import storage
         client = storage.Client(project=PROJECT_ID)
         bucket = client.bucket(BUCKET_NAME)
-        blobs = bucket.list_blobs(prefix="policies/")
+        blobs = list(bucket.list_blobs(prefix="policies/", timeout=3))
         
         os.makedirs(doc_dir, exist_ok=True)
         download_count = 0
@@ -22,8 +22,9 @@ def sync_from_gcp_bucket(doc_dir):
             if not filename or filename.startswith('.'):
                 continue
             dest_path = os.path.join(doc_dir, filename)
-            blob.download_to_filename(dest_path)
-            download_count += 1
+            if not os.path.exists(dest_path):
+                blob.download_to_filename(dest_path, timeout=3)
+                download_count += 1
             
         print(f"Synced {download_count} policy files from gs://{BUCKET_NAME}/policies/ to {doc_dir}")
     except Exception as e:
@@ -67,7 +68,7 @@ def get_complete_corpus():
     doc_dir = os.path.join(os.path.dirname(__file__), "policyDocs")
     os.makedirs(doc_dir, exist_ok=True)
     
-    # Attempt to sync from bucket 'analysis_docs' (policies/ folder)
+    # Attempt to sync from bucket 'analysis_docs' (policies/ folder) with short timeout
     sync_from_gcp_bucket(doc_dir)
     
     # Find all files in doc_dir
