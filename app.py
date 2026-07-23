@@ -23,12 +23,23 @@ app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
 # Optimization: Enable response GZip compression to reduce network egress bandwidth costs
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+# Security: Enterprise HTTP Security Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
 # Security: Restrict allowed HTTP methods and headers for API security
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -36,6 +47,17 @@ app.add_middleware(
 PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT") or "hack-team-10geekyblinders"
 LOCATION = "us-central1"
 BUCKET_NAME = os.environ.get("GCP_BUCKET_NAME") or "analysis_docs"
+
+# Optimization: Singleton GCP Storage Client reuse
+storage_client_instance = None
+def get_storage_client():
+    global storage_client_instance
+    if storage_client_instance is None and storage is not None:
+        try:
+            storage_client_instance = storage.Client(project=PROJECT_ID)
+        except Exception as e:
+            print(f"Notice: Storage client initialization: {str(e)}")
+    return storage_client_instance
 
 def reload_corpus_data():
     """Reloads corpus text and metadata, clearing active caches."""
@@ -47,8 +69,10 @@ def reload_corpus_data():
 def upload_to_gcp_bucket(file_path: str, destination_blob_name: str):
     """Uploads a file to GCP Cloud Storage bucket if available."""
     try:
-        storage_client = storage.Client(project=PROJECT_ID)
-        bucket = storage_client.bucket(BUCKET_NAME)
+        sc = get_storage_client()
+        if not sc:
+            return False, "Storage client unavailable"
+        bucket = sc.bucket(BUCKET_NAME)
         blob = bucket.blob(destination_blob_name)
         blob.upload_from_filename(file_path)
         print(f"Uploaded {file_path} to gs://{BUCKET_NAME}/{destination_blob_name}")
@@ -60,8 +84,10 @@ def upload_to_gcp_bucket(file_path: str, destination_blob_name: str):
 def delete_from_gcp_bucket(destination_blob_name: str):
     """Deletes a file from GCP Cloud Storage bucket if available."""
     try:
-        storage_client = storage.Client(project=PROJECT_ID)
-        bucket = storage_client.bucket(BUCKET_NAME)
+        sc = get_storage_client()
+        if not sc:
+            return False
+        bucket = sc.bucket(BUCKET_NAME)
         blob = bucket.blob(destination_blob_name)
         blob.delete()
         print(f"Deleted gs://{BUCKET_NAME}/{destination_blob_name}")
@@ -92,19 +118,20 @@ def list_bucket_reports():
             
     # 2. GCP Bucket blobs
     try:
-        storage_client = storage.Client(project=PROJECT_ID)
-        bucket = storage_client.bucket(BUCKET_NAME)
-        blobs = bucket.list_blobs(prefix="reports/")
-        for blob in blobs:
-            name = os.path.basename(blob.name)
-            if name and not any(r["name"] == name for r in reports):
-                reports.append({
-                    "name": name,
-                    "path": f"gs://{BUCKET_NAME}/{blob.name}",
-                    "size": blob.size,
-                    "modified": str(blob.updated) if blob.updated else "recent",
-                    "source": "gcp_bucket"
-                })
+        sc = get_storage_client()
+        if sc:
+            bucket = sc.bucket(BUCKET_NAME)
+            blobs = bucket.list_blobs(prefix="reports/", timeout=3)
+            for blob in blobs:
+                name = os.path.basename(blob.name)
+                if name and not any(r["name"] == name for r in reports):
+                    reports.append({
+                        "name": name,
+                        "path": f"gs://{BUCKET_NAME}/{blob.name}",
+                        "size": blob.size,
+                        "modified": str(blob.updated) if blob.updated else "recent",
+                        "source": "gcp_bucket"
+                    })
     except Exception as e:
         print(f"GCP Cloud Storage list reports notice: {str(e)}")
         
@@ -162,36 +189,25 @@ SYSTEM_INSTRUCTION_REPORT = (
     "5. Regulatory realism. Assume EU/UK financial-services constraints apply: EU AI Act, GDPR (including Art. 22), DORA operational resilience.\n"
 )
 
-# Track active caches: { (model_name, cache_type): cache_object_name }
+# Track active caches: { cache_key: {"name": cache_name, "expires_at": timestamp} }
 ACTIVE_CACHES = {}
 
 def get_or_create_cache(model_name: str, cache_type: str = "chat"):
-    """Creates or retrieves a context cache for the document corpus."""
-    ai_client = get_client()
+    """Creates or retrieves a context cache for the document corpus with zero-latency in-memory TTL."""
+    import time
+    global ACTIVE_CACHES
     cache_key = f"{model_name}_{cache_type}"
     safe_name = f"policy-docs-{model_name.replace('.', '-').replace('_', '-')}-{cache_type}"
+    now = time.time()
     
-    # 1. Check local in-memory lookup
+    # 1. Zero-latency in-memory lookup
     if cache_key in ACTIVE_CACHES:
-        try:
-            # Verify cache is still valid
-            cache = ai_client.caches.get(name=ACTIVE_CACHES[cache_key])
-            return cache.name
-        except Exception:
-            # Expired or deleted
-            pass
+        entry = ACTIVE_CACHES[cache_key]
+        if isinstance(entry, dict) and now < entry.get("expires_at", 0):
+            return entry["name"]
             
-    # 2. Check cloud list for existing cache
-    try:
-        for c in ai_client.caches.list():
-            # In Vertex AI, name includes project/location path, display_name is custom
-            if c.display_name == safe_name:
-                ACTIVE_CACHES[cache_key] = c.name
-                return c.name
-    except Exception as e:
-        print(f"Error checking cache list: {str(e)}")
-        
-    # 3. Choose correct system instruction
+    # 2. Create context cache
+    ai_client = get_client()
     if cache_type == "report":
         sys_instruction = SYSTEM_INSTRUCTION_REPORT
     elif model_name == "gemini-2.5-flash":
@@ -199,7 +215,6 @@ def get_or_create_cache(model_name: str, cache_type: str = "chat"):
     else:
         sys_instruction = SYSTEM_INSTRUCTION_PRO
 
-    # 4. Create a new context cache
     print(f"Creating new context cache for model {model_name} and type {cache_type} (Safe name: {safe_name})...")
     try:
         cache = ai_client.caches.create(
@@ -211,10 +226,13 @@ def get_or_create_cache(model_name: str, cache_type: str = "chat"):
                 display_name=safe_name
             )
         )
-        ACTIVE_CACHES[cache_key] = cache.name
+        ACTIVE_CACHES[cache_key] = {
+            "name": cache.name,
+            "expires_at": now + 3500 # 3500s buffer
+        }
         return cache.name
     except Exception as e:
-        print(f"Failed to create cache: {str(e)}")
+        print(f"Context cache notice: {str(e)}")
         raise e
 
 class StreamParser:
@@ -312,26 +330,37 @@ def get_documents():
 
 @app.post("/api/documents/upload")
 async def upload_document(file: UploadFile = File(...)):
-    if not file.filename.endswith(('.docx', '.txt', '.pdf', '.md')):
-        raise HTTPException(status_code=400, detail="Only .docx, .txt, .pdf, or .md files are supported.")
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Filename cannot be empty.")
+        
+    safe_filename = os.path.basename(file.filename)
+    if ".." in safe_filename or not safe_filename.endswith(('.docx', '.txt', '.pdf', '.md')):
+        raise HTTPException(status_code=400, detail="Invalid filename or unsupported extension. Only .docx, .txt, .pdf, or .md files are supported.")
     
+    # Enforce maximum 25MB file size limit
+    file.file.seek(0, 2)
+    file_size = file.file.tell()
+    file.file.seek(0)
+    if file_size > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File size exceeds maximum 25MB upload limit.")
+
     os.makedirs("policyDocs", exist_ok=True)
-    file_path = os.path.join("policyDocs", file.filename)
+    file_path = os.path.join("policyDocs", safe_filename)
     
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
         
-    # Also upload to GCP Cloud Storage bucket under policies/
-    blob_name = f"policies/{file.filename}"
+    # Upload to GCP Cloud Storage bucket under policies/
+    blob_name = f"policies/{safe_filename}"
     gcp_success, gcp_info = upload_to_gcp_bucket(file_path, blob_name)
     
     # Reload corpus in memory
     reload_corpus_data()
     
     return {
-        "message": f"Successfully uploaded {file.filename} to policies folder in bucket!",
-        "filename": file.filename,
-        "gcp_bucket_path": gcp_info if gcp_success else f"policyDocs/{file.filename}",
+        "message": f"Successfully uploaded {safe_filename} to policies folder in bucket!",
+        "filename": safe_filename,
+        "gcp_bucket_path": gcp_info if gcp_success else f"policyDocs/{safe_filename}",
         "documents": DOCUMENTS_METADATA,
         "total_characters": len(CORPUS_TEXT),
         "total_tokens_est": len(CORPUS_TEXT) // 4
@@ -339,19 +368,23 @@ async def upload_document(file: UploadFile = File(...)):
 
 @app.delete("/api/documents/{filename}")
 def delete_document(filename: str):
-    file_path = os.path.join("policyDocs", filename)
+    safe_filename = os.path.basename(filename)
+    if ".." in safe_filename or not safe_filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+
+    file_path = os.path.join("policyDocs", safe_filename)
     if os.path.exists(file_path):
         os.remove(file_path)
         
-    # Also delete from GCP bucket policies/
-    blob_name = f"policies/{filename}"
+    # Delete from GCP bucket policies/
+    blob_name = f"policies/{safe_filename}"
     delete_from_gcp_bucket(blob_name)
     
     # Reload corpus in memory
     reload_corpus_data()
     
     return {
-        "message": f"Successfully deleted {filename} from policies folder in bucket!",
+        "message": f"Successfully deleted {safe_filename} from policies folder in bucket!",
         "documents": DOCUMENTS_METADATA,
         "total_characters": len(CORPUS_TEXT),
         "total_tokens_est": len(CORPUS_TEXT) // 4
@@ -363,29 +396,30 @@ def export_report(req: ExportReportRequest):
         raise HTTPException(status_code=400, detail="Report content cannot be empty.")
     
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = req.filename or f"transformation_report_{timestamp}.md"
-    if not filename.endswith(".md"):
-        filename += ".md"
+    raw_name = req.filename or f"transformation_report_{timestamp}.md"
+    safe_filename = os.path.basename(raw_name)
+    if not safe_filename.endswith(".md"):
+        safe_filename += ".md"
         
     os.makedirs("output/reports", exist_ok=True)
     os.makedirs("output", exist_ok=True)
-    local_path = os.path.join("output/reports", filename)
+    local_path = os.path.join("output/reports", safe_filename)
     
     with open(local_path, "w", encoding="utf-8") as f:
         f.write(req.report_markdown)
         
-    # Also write to main transformation_report.md
+    # Write to main transformation_report.md
     with open("output/transformation_report.md", "w", encoding="utf-8") as f:
         f.write(req.report_markdown)
         
     # Upload to GCP Storage Bucket under reports/
-    blob_name = f"reports/{filename}"
+    blob_name = f"reports/{safe_filename}"
     gcp_success, gcp_info = upload_to_gcp_bucket(local_path, blob_name)
     
     return {
         "message": f"Report successfully exported to reports folder in bucket!",
-        "filename": filename,
-        "bucket_path": gcp_info if gcp_success else f"output/reports/{filename}"
+        "filename": safe_filename,
+        "bucket_path": gcp_info if gcp_success else f"output/reports/{safe_filename}"
     }
 
 @app.get("/api/reports")
@@ -395,46 +429,49 @@ def get_reports():
 
 @app.get("/api/reports/{filename}")
 def get_report_content(filename: str):
-    local_path = os.path.join("output/reports", filename)
+    safe_filename = os.path.basename(filename)
+    if ".." in safe_filename or not safe_filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+
+    local_path = os.path.join("output/reports", safe_filename)
     if not os.path.exists(local_path):
-        local_path = os.path.join("output", filename)
+        local_path = os.path.join("output", safe_filename)
         
     if os.path.exists(local_path):
         with open(local_path, "r", encoding="utf-8") as f:
             content = f.read()
-        return {"filename": filename, "content": content}
+        return {"filename": safe_filename, "content": content}
         
     try:
-        storage_client = storage.Client(project=PROJECT_ID)
-        bucket = storage_client.bucket(BUCKET_NAME)
-        blob = bucket.blob(f"reports/{filename}")
-        content = blob.download_as_text()
-        return {"filename": filename, "content": content}
+        sc = get_storage_client()
+        if sc:
+            bucket = sc.bucket(BUCKET_NAME)
+            blob = bucket.blob(f"reports/{safe_filename}")
+            content = blob.download_as_text()
+            return {"filename": safe_filename, "content": content}
     except Exception:
-        raise HTTPException(status_code=404, detail="Report file not found.")
+        pass
+    raise HTTPException(status_code=404, detail="Report file not found.")
 
 @app.get("/api/cache/status")
 def get_cache_status():
     status = []
-    for model_name, cache_name in ACTIVE_CACHES.items():
-        try:
-            cache = client.caches.get(name=cache_name)
+    for cache_key, cache_info in ACTIVE_CACHES.items():
+        if isinstance(cache_info, dict):
             status.append({
-                "model": model_name,
-                "name": cache.name,
-                "display_name": cache.display_name,
-                "expires_at": str(cache.expire_time),
-                "ttl": "Active"
-            })
-        except Exception:
-            status.append({
-                "model": model_name,
-                "status": "Expired/Invalid"
+                "key": cache_key,
+                "name": cache_info.get("name"),
+                "status": "Active (In-Memory TTL)"
             })
     return {"caches": status}
 
 @app.post("/api/chat")
 async def chat(request: ChatRequest):
+    if not request.message or not request.message.strip():
+        raise HTTPException(status_code=400, detail="Message content cannot be empty.")
+    if len(request.message) > 10000:
+        raise HTTPException(status_code=400, detail="Message length exceeds 10,000 character limit.")
+
     # Map tier to model
     if request.model_tier == "fast":
         model_name = "gemini-2.5-flash"
@@ -657,7 +694,10 @@ def health_check():
 @app.get("/")
 def read_index():
     if os.path.exists("static/index.html"):
-        return FileResponse("static/index.html")
+        return FileResponse(
+            "static/index.html",
+            headers={"Cache-Control": "public, max-age=86400"}
+        )
     return {"status": "online", "message": "AI Operating Model Analysis API"}
 
 # Create static folder and files
