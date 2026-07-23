@@ -2,12 +2,15 @@ import os
 import json
 import hashlib
 import glob
-from fastapi import FastAPI, Request
+import shutil
+import datetime
+from fastapi import FastAPI, Request, UploadFile, File, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from google import genai
 from google.genai import types
+from google.cloud import storage
 from corpus_loader import get_complete_corpus
 
 app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
@@ -15,6 +18,80 @@ app = FastAPI(title="AI-Agent-First Operating Model Analysis Platform")
 # Get project details from environment or default
 PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT") or "hack-team-10geekyblinders"
 LOCATION = "us-central1"
+BUCKET_NAME = os.environ.get("GCP_BUCKET_NAME") or f"{PROJECT_ID}-storage"
+
+def reload_corpus_data():
+    """Reloads corpus text and metadata, clearing active caches."""
+    global CORPUS_TEXT, DOCUMENTS_METADATA, ACTIVE_CACHES
+    CORPUS_TEXT, DOCUMENTS_METADATA = get_complete_corpus()
+    ACTIVE_CACHES.clear()
+    print("Corpus reloaded. Active caches cleared.")
+
+def upload_to_gcp_bucket(file_path: str, destination_blob_name: str):
+    """Uploads a file to GCP Cloud Storage bucket if available."""
+    try:
+        storage_client = storage.Client(project=PROJECT_ID)
+        bucket = storage_client.bucket(BUCKET_NAME)
+        blob = bucket.blob(destination_blob_name)
+        blob.upload_from_filename(file_path)
+        print(f"Uploaded {file_path} to gs://{BUCKET_NAME}/{destination_blob_name}")
+        return True, f"gs://{BUCKET_NAME}/{destination_blob_name}"
+    except Exception as e:
+        print(f"GCP Cloud Storage bucket upload notice: {str(e)}")
+        return False, str(e)
+
+def delete_from_gcp_bucket(destination_blob_name: str):
+    """Deletes a file from GCP Cloud Storage bucket if available."""
+    try:
+        storage_client = storage.Client(project=PROJECT_ID)
+        bucket = storage_client.bucket(BUCKET_NAME)
+        blob = bucket.blob(destination_blob_name)
+        blob.delete()
+        print(f"Deleted gs://{BUCKET_NAME}/{destination_blob_name}")
+        return True
+    except Exception as e:
+        print(f"GCP Cloud Storage bucket delete notice: {str(e)}")
+        return False
+
+def list_bucket_reports():
+    """Lists available reports in reports/ folder."""
+    reports = []
+    local_dir = "output/reports"
+    os.makedirs(local_dir, exist_ok=True)
+    os.makedirs("output", exist_ok=True)
+    
+    # 1. Local files
+    search_paths = glob.glob("output/reports/*.md") + glob.glob("output/*.md")
+    for f in sorted(search_paths, reverse=True):
+        name = os.path.basename(f)
+        if not any(r["name"] == name for r in reports):
+            reports.append({
+                "name": name,
+                "path": f,
+                "size": os.path.getsize(f),
+                "modified": datetime.datetime.fromtimestamp(os.path.getmtime(f)).strftime("%Y-%m-%d %H:%M:%S"),
+                "source": "bucket/local"
+            })
+            
+    # 2. GCP Bucket blobs
+    try:
+        storage_client = storage.Client(project=PROJECT_ID)
+        bucket = storage_client.bucket(BUCKET_NAME)
+        blobs = bucket.list_blobs(prefix="reports/")
+        for blob in blobs:
+            name = os.path.basename(blob.name)
+            if name and not any(r["name"] == name for r in reports):
+                reports.append({
+                    "name": name,
+                    "path": f"gs://{BUCKET_NAME}/{blob.name}",
+                    "size": blob.size,
+                    "modified": str(blob.updated) if blob.updated else "recent",
+                    "source": "gcp_bucket"
+                })
+    except Exception as e:
+        print(f"GCP Cloud Storage list reports notice: {str(e)}")
+        
+    return reports
 
 # Initialize GenAI Client using Vertex AI (authenticated via local ADC credentials)
 try:
@@ -195,6 +272,11 @@ class ChatRequest(BaseModel):
     message: str
     history: list[dict] = []
     model_tier: str = "medium"  # fast, medium, reasoning
+    attached_report: str = None  # text content or name of attached report
+
+class ExportReportRequest(BaseModel):
+    report_markdown: str
+    filename: str = None
 
 @app.get("/api/documents")
 def get_documents():
@@ -203,6 +285,109 @@ def get_documents():
         "total_characters": len(CORPUS_TEXT),
         "total_tokens_est": len(CORPUS_TEXT) // 4
     }
+
+@app.post("/api/documents/upload")
+async def upload_document(file: UploadFile = File(...)):
+    if not file.filename.endswith(('.docx', '.txt', '.pdf', '.md')):
+        raise HTTPException(status_code=400, detail="Only .docx, .txt, .pdf, or .md files are supported.")
+    
+    os.makedirs("policyDocs", exist_ok=True)
+    file_path = os.path.join("policyDocs", file.filename)
+    
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+        
+    # Also upload to GCP Cloud Storage bucket under policies/
+    blob_name = f"policies/{file.filename}"
+    gcp_success, gcp_info = upload_to_gcp_bucket(file_path, blob_name)
+    
+    # Reload corpus in memory
+    reload_corpus_data()
+    
+    return {
+        "message": f"Successfully uploaded {file.filename} to policies folder in bucket!",
+        "filename": file.filename,
+        "gcp_bucket_path": gcp_info if gcp_success else f"policyDocs/{file.filename}",
+        "documents": DOCUMENTS_METADATA,
+        "total_characters": len(CORPUS_TEXT),
+        "total_tokens_est": len(CORPUS_TEXT) // 4
+    }
+
+@app.delete("/api/documents/{filename}")
+def delete_document(filename: str):
+    file_path = os.path.join("policyDocs", filename)
+    if os.path.exists(file_path):
+        os.remove(file_path)
+        
+    # Also delete from GCP bucket policies/
+    blob_name = f"policies/{filename}"
+    delete_from_gcp_bucket(blob_name)
+    
+    # Reload corpus in memory
+    reload_corpus_data()
+    
+    return {
+        "message": f"Successfully deleted {filename} from policies folder in bucket!",
+        "documents": DOCUMENTS_METADATA,
+        "total_characters": len(CORPUS_TEXT),
+        "total_tokens_est": len(CORPUS_TEXT) // 4
+    }
+
+@app.post("/api/reports/export")
+def export_report(req: ExportReportRequest):
+    if not req.report_markdown.strip():
+        raise HTTPException(status_code=400, detail="Report content cannot be empty.")
+    
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    filename = req.filename or f"transformation_report_{timestamp}.md"
+    if not filename.endswith(".md"):
+        filename += ".md"
+        
+    os.makedirs("output/reports", exist_ok=True)
+    os.makedirs("output", exist_ok=True)
+    local_path = os.path.join("output/reports", filename)
+    
+    with open(local_path, "w", encoding="utf-8") as f:
+        f.write(req.report_markdown)
+        
+    # Also write to main transformation_report.md
+    with open("output/transformation_report.md", "w", encoding="utf-8") as f:
+        f.write(req.report_markdown)
+        
+    # Upload to GCP Storage Bucket under reports/
+    blob_name = f"reports/{filename}"
+    gcp_success, gcp_info = upload_to_gcp_bucket(local_path, blob_name)
+    
+    return {
+        "message": f"Report successfully exported to reports folder in bucket!",
+        "filename": filename,
+        "bucket_path": gcp_info if gcp_success else f"output/reports/{filename}"
+    }
+
+@app.get("/api/reports")
+def get_reports():
+    reports = list_bucket_reports()
+    return {"reports": reports}
+
+@app.get("/api/reports/{filename}")
+def get_report_content(filename: str):
+    local_path = os.path.join("output/reports", filename)
+    if not os.path.exists(local_path):
+        local_path = os.path.join("output", filename)
+        
+    if os.path.exists(local_path):
+        with open(local_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        return {"filename": filename, "content": content}
+        
+    try:
+        storage_client = storage.Client(project=PROJECT_ID)
+        bucket = storage_client.bucket(BUCKET_NAME)
+        blob = bucket.blob(f"reports/{filename}")
+        content = blob.download_as_text()
+        return {"filename": filename, "content": content}
+    except Exception:
+        raise HTTPException(status_code=404, detail="Report file not found.")
 
 @app.get("/api/cache/status")
 def get_cache_status():
@@ -238,7 +423,6 @@ async def chat(request: ChatRequest):
     try:
         cache_name = get_or_create_cache(model_name, "chat")
     except Exception as e:
-        # If cache creation fails, fallback to passing context directly (slower, but works)
         cache_name = None
         print(f"Context Caching unavailable, falling back to direct context passing: {str(e)}")
 
@@ -254,6 +438,14 @@ async def chat(request: ChatRequest):
         "4. Distinguish automation from agency. Reserve 'agent' for systems that plan, use tools, act, and adapt.\n"
         "5. Regulatory realism. Assume EU/UK financial-services constraints apply: EU AI Act, GDPR (including Art. 22), DORA operational resilience.\n"
     )
+
+    if request.attached_report:
+        system_instruction += (
+            f"\n\nATTACHED REPORT REFERENCE CONTEXT:\n"
+            f"The user has attached an operating model transformation report from the storage bucket to this chat session:\n"
+            f"--- ATTACHED REPORT START ---\n{request.attached_report}\n--- ATTACHED REPORT END ---\n"
+            f"Use this attached report content as primary reference context when answering questions or performing deep-dive analysis."
+        )
 
     if request.model_tier == "reasoning":
         system_instruction += (

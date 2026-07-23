@@ -4,6 +4,9 @@ let documentList = [];
 let chatHistory = [];
 let activeAnalysisController = null;
 let analysisTimerInterval = null;
+let attachedReportName = null;
+let attachedReportContent = null;
+let currentReportMarkdown = "";
 
 // Default suggestions
 const DEFAULT_SUGGESTIONS = [
@@ -22,6 +25,8 @@ document.addEventListener("DOMContentLoaded", () => {
     initTheme();
     initFontSize();
     initMobileNav();
+    initDocumentUpload();
+    initChatReportAttachment();
     loadDocuments();
     initChat();
     initAnalysis();
@@ -154,6 +159,46 @@ function switchPanel(panelId) {
     currentPanel = panelId;
 }
 
+// Document Upload Management
+function initDocumentUpload() {
+    const uploadBtn = document.getElementById("btn-upload-policy");
+    const fileInput = document.getElementById("policy-file-input");
+
+    if (uploadBtn && fileInput) {
+        uploadBtn.addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            uploadBtn.disabled = true;
+            uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            try {
+                const res = await fetch("/api/documents/upload", {
+                    method: "POST",
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    await loadDocuments();
+                    alert(data.message || "File uploaded successfully!");
+                } else {
+                    alert(`Upload failed: ${data.detail || "Error uploading file"}`);
+                }
+            } catch (err) {
+                alert(`Upload error: ${err.message}`);
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload Policy File';
+                fileInput.value = "";
+            }
+        });
+    }
+}
+
 // Load documents metadata
 async function loadDocuments() {
     try {
@@ -178,7 +223,12 @@ async function loadDocuments() {
                 <td>${doc.characters.toLocaleString()}</td>
                 <td>~${doc.tokens.toLocaleString()}</td>
                 <td><span class="status-tag">${doc.status}</span></td>
-                <td><button class="btn btn-muted btn-view" data-file="${doc.name}"><i class="fa-solid fa-eye"></i> View</button></td>
+                <td>
+                    <div style="display:flex;gap:0.4rem;">
+                        <button class="btn btn-muted btn-view" data-file="${doc.name}"><i class="fa-solid fa-eye"></i> View</button>
+                        <button class="btn btn-danger btn-delete" data-file="${doc.name}"><i class="fa-solid fa-trash"></i> Delete</button>
+                    </div>
+                </td>
             `;
             tbody.appendChild(tr);
         });
@@ -188,6 +238,31 @@ async function loadDocuments() {
             btn.addEventListener("click", () => {
                 const filename = btn.getAttribute("data-file");
                 viewDocumentContent(filename);
+            });
+        });
+
+        // Add event listeners to Delete buttons
+        tbody.querySelectorAll(".btn-delete").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const filename = btn.getAttribute("data-file");
+                if (!confirm(`Are you sure you want to remove ${filename} from the policies bucket folder?`)) return;
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+                try {
+                    const resDel = await fetch(`/api/documents/${encodeURIComponent(filename)}`, {
+                        method: "DELETE"
+                    });
+                    if (resDel.ok) {
+                        await loadDocuments();
+                    } else {
+                        const errData = await resDel.json();
+                        alert(`Delete failed: ${errData.detail || "Unknown error"}`);
+                    }
+                } catch (e) {
+                    alert(`Delete error: ${e.message}`);
+                }
             });
         });
         
@@ -329,6 +404,90 @@ function populateSuggestions(suggestions) {
     });
 }
 
+// Attach Report to Chat Modal & State
+function initChatReportAttachment() {
+    const attachBtn = document.getElementById("btn-attach-report");
+    const modal = document.getElementById("attach-report-modal");
+    const closeModalBtn = document.getElementById("btn-close-report-modal");
+    const reportListContainer = document.getElementById("report-list-container");
+    const removeAttachmentBtn = document.getElementById("btn-remove-attachment");
+    const banner = document.getElementById("attached-report-banner");
+    const bannerName = document.getElementById("attached-report-name");
+
+    if (attachBtn) {
+        attachBtn.addEventListener("click", async () => {
+            modal.classList.remove("hidden");
+            reportListContainer.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i> Loading reports...</div>';
+
+            try {
+                const res = await fetch("/api/reports");
+                const data = await res.json();
+                const reports = data.reports || [];
+
+                if (reports.length === 0) {
+                    reportListContainer.innerHTML = '<div class="empty-state"><p>No exported reports found in bucket yet. Generate a report in the Analysis tab first!</p></div>';
+                    return;
+                }
+
+                reportListContainer.innerHTML = "";
+                reports.forEach(r => {
+                    const item = document.createElement("div");
+                    item.className = "report-item";
+                    item.innerHTML = `
+                        <div class="report-item-info">
+                            <strong><i class="fa-solid fa-file-lines"></i> ${r.name}</strong>
+                            <span>Source: ${r.source} • Modified: ${r.modified}</span>
+                        </div>
+                        <button class="btn btn-primary btn-select-report" data-name="${r.name}"><i class="fa-solid fa-paperclip"></i> Attach</button>
+                    `;
+                    reportListContainer.appendChild(item);
+                });
+
+                reportListContainer.querySelectorAll(".btn-select-report").forEach(btn => {
+                    btn.addEventListener("click", async () => {
+                        const filename = btn.getAttribute("data-name");
+                        btn.disabled = true;
+                        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+                        try {
+                            const resContent = await fetch(`/api/reports/${encodeURIComponent(filename)}`);
+                            const dataContent = await resContent.json();
+
+                            if (resContent.ok) {
+                                attachedReportName = filename;
+                                attachedReportContent = dataContent.content;
+
+                                bannerName.innerText = filename;
+                                banner.classList.remove("hidden");
+                                modal.classList.add("hidden");
+                            } else {
+                                alert(`Failed to load report: ${dataContent.detail || "Error"}`);
+                            }
+                        } catch (err) {
+                            alert(`Error loading report: ${err.message}`);
+                        }
+                    });
+                });
+            } catch (e) {
+                reportListContainer.innerHTML = `<div class="empty-state" style="color:var(--error-color)">Error loading reports: ${e.message}</div>`;
+            }
+        });
+    }
+
+    if (closeModalBtn) {
+        closeModalBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    }
+
+    if (removeAttachmentBtn) {
+        removeAttachmentBtn.addEventListener("click", () => {
+            attachedReportName = null;
+            attachedReportContent = null;
+            banner.classList.add("hidden");
+            bannerName.innerText = "None";
+        });
+    }
+}
+
 async function sendMessage() {
     const inputEl = document.getElementById("chat-input");
     const message = inputEl.value.trim();
@@ -364,7 +523,8 @@ async function sendMessage() {
             body: JSON.stringify({
                 message: message,
                 history: chatHistory,
-                model_tier: modelTier
+                model_tier: modelTier,
+                attached_report: attachedReportContent
             })
         });
         
@@ -501,6 +661,7 @@ async function runTransformationAssessment() {
     const timerVal = document.getElementById("timer-val");
     const reportOutput = document.getElementById("report-output");
     const copyBtn = document.getElementById("btn-copy-report");
+    const exportBtn = document.getElementById("btn-export-report");
     
     // Clear and prepare UI
     reportOutput.innerHTML = "";
@@ -561,6 +722,7 @@ async function runTransformationAssessment() {
                             loaders.forEach(l => l.remove());
                             
                             reportText += payload.content;
+                            currentReportMarkdown = reportText;
                             reportOutput.innerHTML = renderMarkdown(reportText);
                             reportOutput.scrollTop = reportOutput.scrollHeight;
                         } else if (payload.type === "ERROR") {
@@ -582,15 +744,49 @@ async function runTransformationAssessment() {
             el.className = "step done";
         });
         
-        // Show copy button
+        // Show action buttons
         copyBtn.classList.remove("hidden");
-        copyBtn.addEventListener("click", () => {
+        exportBtn.classList.remove("hidden");
+
+        copyBtn.onclick = () => {
             navigator.clipboard.writeText(reportText);
             copyBtn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
             setTimeout(() => {
                 copyBtn.innerHTML = '<i class="fa-solid fa-copy"></i> Copy Markdown';
             }, 2000);
-        });
+        };
+
+        exportBtn.onclick = async () => {
+            if (!reportText) return;
+            exportBtn.disabled = true;
+            exportBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Exporting...';
+            try {
+                const resExp = await fetch("/api/reports/export", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        report_markdown: reportText,
+                        filename: "transformation_report.md"
+                    })
+                });
+                const dataExp = await resExp.json();
+                if (resExp.ok) {
+                    exportBtn.innerHTML = '<i class="fa-solid fa-check"></i> Exported to Bucket!';
+                    setTimeout(() => {
+                        exportBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Export to Bucket';
+                        exportBtn.disabled = false;
+                    }, 3000);
+                } else {
+                    alert(`Export failed: ${dataExp.detail || "Error"}`);
+                    exportBtn.disabled = false;
+                    exportBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Export to Bucket';
+                }
+            } catch (err) {
+                alert(`Export error: ${err.message}`);
+                exportBtn.disabled = false;
+                exportBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Export to Bucket';
+            }
+        };
         
     } catch (e) {
         reportOutput.innerHTML += `<div style="color:var(--error-color)"><i class="fa-solid fa-triangle-exclamation"></i> Analysis crashed: ${e.message}</div>`;
