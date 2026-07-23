@@ -597,13 +597,16 @@ async def run_analysis(request: Request):
                 
             response = get_client().models.generate_content(model=model_name, contents=exec_prompt, config=config)
             full_report += response.text + "\n\n"
-            yield f"data: {json.dumps({'type': 'CONTENT', 'content': response.text + '\n\n'})}\n\n"
+            exec_summary_content = response.text + "\n\n"
+            yield f"data: {json.dumps({'type': 'CONTENT', 'content': exec_summary_content})}\n\n"
         except Exception as e:
-            yield f"data: {json.dumps({'type': 'ERROR', 'content': f'Executive Summary Error: {str(e)}'})}\n\n"
+            err_msg = f"Executive Summary Error: {str(e)}"
+            yield f"data: {json.dumps({'type': 'ERROR', 'content': err_msg})}\n\n"
 
         for phase in phases:
             phase_name = phase["name"]
-            yield f"data: {json.dumps({'type': 'STATUS', 'content': f'Executing {phase_name}...'})}\n\n"
+            status_msg = f"Executing {phase_name}..."
+            yield f"data: {json.dumps({'type': 'STATUS', 'content': status_msg})}\n\n"
             
             try:
                 # Setup configuration and cached content
@@ -626,10 +629,12 @@ async def run_analysis(request: Request):
                     contents=contents_input,
                     config=config
                 )
-                full_report += f"\n## {phase_name}\n\n" + response.text + "\n\n"
-                yield f"data: {json.dumps({'type': 'CONTENT', 'content': f'## {phase_name}\n\n' + response.text + '\n\n'})}\n\n"
+                phase_content = f"## {phase_name}\n\n" + response.text + "\n\n"
+                full_report += phase_content
+                yield f"data: {json.dumps({'type': 'CONTENT', 'content': phase_content})}\n\n"
             except Exception as e:
-                yield f"data: {json.dumps({'type': 'ERROR', 'content': f'Error in {phase_name}: {str(e)}'})}\n\n"
+                phase_err_msg = f"Error in {phase_name}: {str(e)}"
+                yield f"data: {json.dumps({'type': 'ERROR', 'content': phase_err_msg})}\n\n"
                 
         # Save report locally as artifact/file for persistence
         try:
