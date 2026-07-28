@@ -1,1 +1,24 @@
+# Secrets & Environment Variables
 .env
+.env.*
+*.json
+*credentials*.json
+*key*.json
+*secret*
+adc.json
+.gcloud/
+
+# Python Virtual Environments & Build Cache
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+.uv/
+.idea/
+.vscode/
+.DS_Store

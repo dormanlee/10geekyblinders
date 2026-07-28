@@ -37,7 +37,10 @@ jobs:
           gcloud run deploy "${SERVICE_NAME}" \
             --region "${REGION}" \
             --image "gcr.io/cloudrun/hello" \
-            --service-account="${WORKLOAD_SA_EMAIL}"  # Use your Workload SA to attach to resources
+            --service-account="${WORKLOAD_SA_EMAIL}" \
+            --max-instances=2 \
+            --min-instances=0 \
+            --cpu-throttling
           
           url=$(gcloud run services describe "${SERVICE_NAME}" --region="${REGION}" --format="value(status.url)")
           echo "url=${url}" >> "${GITHUB_OUTPUT}"
